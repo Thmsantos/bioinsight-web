@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ChangeEvent, SyntheticEvent } from 'react';
+import { isAxiosError } from 'axios';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { X, UploadCloud, FileText } from 'lucide-react';
@@ -18,19 +19,18 @@ function UploadPdfModal({ isOpen, onClose, onUploadSuccess }: UploadPdfModalProp
 
     if (!isOpen) return null;
 
-    const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0] as File;
-        if (file) {
-            if (file.type !== 'application/pdf') {
-                setError('Por favor, selecione apenas arquivos no formato PDF.');
-                setSelectedFile(null);
-                return;
-            }
-            setError(null);
-            setSelectedFile(file);
+    const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        if (file.type !== 'application/pdf') {
+            setError('Por favor, selecione apenas arquivos no formato PDF.');
+            setSelectedFile(null);
+            return;
         }
-        const insight = await reportService.uploadPdf(file);
-        return insight;
+
+        setError(null);
+        setSelectedFile(file);
     };
 
     const handleSubmit = async (e: SyntheticEvent<HTMLFormElement>) => {
@@ -45,8 +45,12 @@ function UploadPdfModal({ isOpen, onClose, onUploadSuccess }: UploadPdfModalProp
             setSelectedFile(null);
             onClose();
             if (onUploadSuccess) onUploadSuccess();
-        } catch {
-            setError('Falha ao enviar o arquivo PDF. Tente novamente.');
+        } catch (err) {
+            if (isAxiosError(err) && err.response?.status === 409) {
+                setError('Já existe um relatório cadastrado com este nome.');
+            } else {
+                setError('Falha ao enviar o arquivo PDF. Tente novamente.');
+            }
         } finally {
             setIsUploading(false);
         }
