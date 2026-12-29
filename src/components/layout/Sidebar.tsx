@@ -1,31 +1,31 @@
 import { cn } from '@/utils/cn';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { 
-  LayoutDashboard, 
-  User, 
-  LogOut 
-} from 'lucide-react';
+import { LayoutDashboard, User, LogOut } from 'lucide-react';
 import { storage } from '@/utils/storage';
-
-const navItems = [
-  { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard', testId: 'nav-dashboard-link' },
-  { label: 'Profile', icon: User, path: '/profile', testId: 'nav-profile-link' },
-];
+import { useLanguage } from '@/context/LanguageContext';
 
 function Sidebar() {
   const navigate = useNavigate();
-  function logout(){
-    storage.clear();
+  const { t } = useLanguage();
+
+  const navItems = [
+    { label: t.dashboard, icon: LayoutDashboard, path: '/dashboard', testId: 'nav-dashboard-link' },
+    { label: t.profile, icon: User, path: '/profile', testId: 'nav-profile-link' },
+  ];
+
+  function logout() {
+    storage.remove('token');
+    storage.remove('user');
     navigate('/login');
-  };
+  }
 
   return (
-    <aside 
+    <aside
       data-testid="main-sidebar"
       className="flex h-screen w-64 flex-col border-r border-slate-200 bg-white p-4"
     >
       <div className="mb-8 px-2 py-3">
-        <h1 
+        <h1
           data-testid="app-logo"
           className="text-2xl font-black tracking-tight text-slate-900"
         >
@@ -64,11 +64,11 @@ function Sidebar() {
           className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-red-50 hover:text-red-600"
         >
           <LogOut className="h-5 w-5" />
-          Logout
+          {t.logout}
         </button>
       </div>
     </aside>
   );
 }
 
-export { Sidebar }
+export { Sidebar };

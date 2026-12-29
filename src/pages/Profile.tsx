@@ -6,8 +6,10 @@ import { useEffect, useState } from 'react';
 import { reportService } from '@/services/reportService';
 import type { Insight, UserWithoutPassword } from '@/types';
 import { storage } from '@/utils/storage';
+import { useLanguage } from '@/context/LanguageContext';
 
 export function Profile() {
+  const { t } = useLanguage();
   const [reports, setReports] = useState<Insight[]>([]);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState<string | null>(null);
@@ -43,7 +45,6 @@ export function Profile() {
       try {
         const data = await reportService.getInsights();
         if (!isMounted) return;
-        
         setReports(data);
       } catch (error) {
         if (isMounted) console.error('Failed to load insights:', error);
@@ -59,26 +60,26 @@ export function Profile() {
   return (
     <div data-testid="profile-page" className="max-w-5xl space-y-8">
       <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-        My Profile
+        {t.myProfile}
       </h1>
 
       <Card data-testid="user-info-card">
         <h2 className="mb-4 text-base font-semibold text-slate-800">
-          User Information
+          {t.userInfo}
         </h2>
 
         <form onSubmit={(e) => e.preventDefault()} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Input
               id="name"
-              label="Name"
+              label={t.name}
               defaultValue={user?.email.split('@')[0]}
               data-testid="profile-name-input"
             />
             <Input
               id="email"
               type="email"
-              label="Email"
+              label={t.email}
               defaultValue={user?.email}
               data-testid="profile-email-input"
             />
@@ -89,7 +90,7 @@ export function Profile() {
               <Input
                 id="password"
                 type="password"
-                label="Password"
+                label={t.password}
                 defaultValue="••••••••"
                 disabled
                 className="flex-1"
@@ -102,14 +103,14 @@ export function Profile() {
                 className="whitespace-nowrap"
               >
                 <KeyRound className="mr-2 h-4 w-4" />
-                Change Password
+                {t.changePassword}
               </Button>
             </div>
           </div>
 
           <div className="flex justify-end pt-2">
             <Button type="submit" data-testid="save-profile-btn">
-              Save Changes
+              {t.saveChanges}
             </Button>
           </div>
         </form>
@@ -118,11 +119,9 @@ export function Profile() {
       <Card data-testid="my-reports-card">
         <div className="mb-4">
           <h2 className="text-base font-semibold text-slate-800">
-            My Reports
+            {t.myReports}
           </h2>
-          <p className="text-sm text-slate-500">
-            Your uploaded InBody bioimpedance reports
-          </p>
+          <p className="text-sm text-slate-500">{t.myReportsSubtitle}</p>
         </div>
 
         <div className="overflow-x-auto">
@@ -132,9 +131,9 @@ export function Profile() {
           >
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-4 py-3">Report Name</th>
-                <th className="px-4 py-3">Date Uploaded</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3">{t.reportName}</th>
+                <th className="px-4 py-3">{t.dateUploaded}</th>
+                <th className="px-4 py-3 text-right">{t.actions}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
@@ -153,7 +152,7 @@ export function Profile() {
                       <button
                         data-testid={`download-report-btn-${report.filename}`}
                         className="p-1.5 text-slate-500 hover:text-brand-600 transition-colors disabled:opacity-50"
-                        title="Download"
+                        title={t.download}
                         disabled={isDownloading === report.filename}
                         onClick={() => handleDownloadReport(report.filename)}
                       >
@@ -162,7 +161,7 @@ export function Profile() {
                       <button
                         data-testid={`delete-report-btn-${report.filename}`}
                         className="p-1.5 text-slate-500 hover:text-red-600 transition-colors disabled:opacity-50"
-                        title="Delete"
+                        title={t.delete}
                         disabled={isDeleting === report._id}
                         onClick={() => handleDeleteReport(report._id)}
                       >

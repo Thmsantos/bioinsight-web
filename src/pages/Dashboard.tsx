@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -17,6 +17,7 @@ import { Card } from '@/components/ui/Card';
 import { Upload, Calendar, RefreshCw, BarChart3, ArrowLeft } from 'lucide-react';
 import { reportService } from '@/services/reportService';
 import type { Insight } from '@/types';
+import { useLanguage } from '@/context/LanguageContext';
 
 ChartJS.register(
   CategoryScale,
@@ -40,9 +41,7 @@ type NumericInsightKey =
 
 interface MetricDefinition {
   key: NumericInsightKey;
-  label: string;
   unit: string;
-  description: string;
   color: string;
   hoverColor: string;
   badgeBg: string;
@@ -52,9 +51,7 @@ interface MetricDefinition {
 const METRIC_DEFINITIONS: MetricDefinition[] = [
   {
     key: 'weight',
-    label: 'Weight',
     unit: 'kg',
-    description: 'Total body weight across exams',
     color: '#0284c7',
     hoverColor: '#0369a1',
     badgeBg: 'bg-sky-50',
@@ -62,9 +59,7 @@ const METRIC_DEFINITIONS: MetricDefinition[] = [
   },
   {
     key: 'fatPercentage',
-    label: 'Body Fat Percentage',
     unit: '%',
-    description: 'Proportion of body fat to total weight',
     color: '#10b981',
     hoverColor: '#059669',
     badgeBg: 'bg-emerald-50',
@@ -72,9 +67,7 @@ const METRIC_DEFINITIONS: MetricDefinition[] = [
   },
   {
     key: 'fatMass',
-    label: 'Body Fat Mass',
     unit: 'kg',
-    description: 'Total weight of fat in the body',
     color: '#f59e0b',
     hoverColor: '#d97706',
     badgeBg: 'bg-amber-50',
@@ -82,9 +75,7 @@ const METRIC_DEFINITIONS: MetricDefinition[] = [
   },
   {
     key: 'visceralFat',
-    label: 'Visceral Fat Level',
     unit: 'lvl',
-    description: 'Fat stored around internal organs',
     color: '#ef4444',
     hoverColor: '#dc2626',
     badgeBg: 'bg-red-50',
@@ -92,9 +83,7 @@ const METRIC_DEFINITIONS: MetricDefinition[] = [
   },
   {
     key: 'protein',
-    label: 'Protein',
     unit: 'kg',
-    description: 'Essential muscle building block',
     color: '#6366f1',
     hoverColor: '#4f46e5',
     badgeBg: 'bg-indigo-50',
@@ -102,9 +91,7 @@ const METRIC_DEFINITIONS: MetricDefinition[] = [
   },
   {
     key: 'water',
-    label: 'Total Body Water',
     unit: 'L',
-    description: 'Hydration and fluid balance',
     color: '#3b82f6',
     hoverColor: '#2563eb',
     badgeBg: 'bg-blue-50',
@@ -112,9 +99,7 @@ const METRIC_DEFINITIONS: MetricDefinition[] = [
   },
   {
     key: 'bmi',
-    label: 'BMI (Body Mass Index)',
     unit: 'kg/m²',
-    description: 'Weight-to-height ratio indicator',
     color: '#8b5cf6',
     hoverColor: '#7c3aed',
     badgeBg: 'bg-violet-50',
@@ -122,9 +107,7 @@ const METRIC_DEFINITIONS: MetricDefinition[] = [
   },
   {
     key: 'basalRate',
-    label: 'Basal Metabolic Rate (BMR)',
     unit: 'kcal',
-    description: 'Daily calories burned at rest',
     color: '#f97316',
     hoverColor: '#ea580c',
     badgeBg: 'bg-orange-50',
@@ -132,9 +115,7 @@ const METRIC_DEFINITIONS: MetricDefinition[] = [
   },
   {
     key: 'waistAndHips',
-    label: 'Waist-Hip Ratio',
     unit: 'ratio',
-    description: 'Body fat distribution indicator',
     color: '#14b8a6',
     hoverColor: '#0d9488',
     badgeBg: 'bg-teal-50',
@@ -145,15 +126,27 @@ const METRIC_DEFINITIONS: MetricDefinition[] = [
 const ALL_REPORTS_OPTION = 'ALL';
 
 function Dashboard() {
+  const { t } = useLanguage();
   const [insights, setInsights] = useState<Insight[]>([]);
   const [selectedInsightId, setSelectedInsightId] = useState<string>(ALL_REPORTS_OPTION);
   const [loading, setLoading] = useState<boolean>(true);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState<boolean>(false);
 
+  const loadData = useCallback(async () => {
+    try {
+      const data = await reportService.getInsights();
+      setInsights(data);
+    } catch (error) {
+      console.error('Failed to load insights:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     let isMounted = true;
 
-    const loadData = async () => {
+    const fetchInitialData = async () => {
       try {
         const data = await reportService.getInsights();
         if (!isMounted) return;
@@ -165,7 +158,7 @@ function Dashboard() {
       }
     };
 
-    loadData();
+    fetchInitialData();
 
     return () => {
       isMounted = false;
@@ -224,75 +217,79 @@ function Dashboard() {
     });
   }, [insights]);
 
-  const createChartOptions = (metric: MetricDefinition): ChartOptions<'bar'> => ({
-    responsive: true,
-    maintainAspectRatio: false,
-    layout: {
-      padding: {
-        top: 12,
-        right: 12,
-        left: 4,
-        bottom: 4,
-      },
-    },
-    plugins: {
-      legend: {
-        display: false,
-      },
-      tooltip: {
-        backgroundColor: '#0f172a',
-        titleFont: { size: 14, weight: 'bold' },
-        bodyFont: { size: 14 },
-        padding: 12,
-        cornerRadius: 8,
-        displayColors: false,
-        callbacks: {
-          title: (items) => {
-            const idx = items[0]?.dataIndex ?? 0;
-            const item = insights[idx];
-            return item ? `${item.filename} — ${item.date}` : '';
-          },
-          label: (context) => {
-            const val = context.parsed.y;
-            return `${metric.label}: ${val} ${metric.unit}`;
-          },
+  const createChartOptions = (metric: MetricDefinition): ChartOptions<'bar'> => {
+    const metricLabel = t.metrics[metric.key].label;
+
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: {
+        padding: {
+          top: 12,
+          right: 12,
+          left: 4,
+          bottom: 4,
         },
       },
-    },
-    scales: {
-      x: {
-        grid: {
+      plugins: {
+        legend: {
           display: false,
         },
-        ticks: {
-          color: '#334155',
-          font: {
-            size: 12,
-            weight: 600,
+        tooltip: {
+          backgroundColor: '#0f172a',
+          titleFont: { size: 14, weight: 'bold' },
+          bodyFont: { size: 14 },
+          padding: 12,
+          cornerRadius: 8,
+          displayColors: false,
+          callbacks: {
+            title: (items) => {
+              const idx = items[0]?.dataIndex ?? 0;
+              const item = insights[idx];
+              return item ? `${item.filename} — ${item.date}` : '';
+            },
+            label: (context) => {
+              const val = context.parsed.y;
+              return `${metricLabel}: ${val} ${metric.unit}`;
+            },
           },
-          maxRotation: 25,
-          minRotation: 0,
         },
       },
-      y: {
-        beginAtZero: true,
-        border: {
-          display: false,
-        },
-        grid: {
-          color: '#e2e8f0',
-        },
-        ticks: {
-          color: '#475569',
-          font: {
-            size: 12,
-            weight: 500,
+      scales: {
+        x: {
+          grid: {
+            display: false,
           },
-          callback: (value) => `${value} ${metric.unit}`,
+          ticks: {
+            color: '#334155',
+            font: {
+              size: 12,
+              weight: 600,
+            },
+            maxRotation: 25,
+            minRotation: 0,
+          },
+        },
+        y: {
+          beginAtZero: true,
+          border: {
+            display: false,
+          },
+          grid: {
+            color: '#e2e8f0',
+          },
+          ticks: {
+            color: '#475569',
+            font: {
+              size: 12,
+              weight: 500,
+            },
+            callback: (value) => `${value} ${metric.unit}`,
+          },
         },
       },
-    },
-  });
+    };
+  };
 
   if (loading) {
     return (
@@ -308,12 +305,15 @@ function Dashboard() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Your Body Composition Dashboard
+            {t.dashboardTitle}
           </h1>
           <p className="text-sm text-slate-500">
             {isAllMode
-              ? 'Comparing all your bioimpedance reports side by side.'
-              : `Viewing detailed metrics for ${selectedInsight?.filename} (${selectedInsight?.date}).`}
+              ? t.comparingAll
+              : t.viewingDetails(
+                  selectedInsight?.filename || '',
+                  selectedInsight?.date || ''
+                )}
           </p>
         </div>
 
@@ -328,7 +328,7 @@ function Dashboard() {
                 className="text-sm"
               >
                 <ArrowLeft className="mr-1.5 h-4 w-4" />
-                Compare All Reports
+                {t.compareAllBtn}
               </Button>
             )}
 
@@ -341,7 +341,7 @@ function Dashboard() {
                 className="cursor-pointer bg-transparent text-sm font-semibold text-slate-800 outline-none"
               >
                 <option value={ALL_REPORTS_OPTION}>
-                  All Reports (Compare All — {insights.length})
+                  {t.allReportsOption(insights.length)}
                 </option>
                 {insights.map((item) => (
                   <option key={item._id} value={item._id}>
@@ -357,9 +357,7 @@ function Dashboard() {
       {/* Empty State */}
       {insights.length === 0 ? (
         <Card className="flex flex-col items-center justify-center p-12 text-center">
-          <p className="mb-4 text-base text-slate-500">
-            No bioimpedance reports found yet. Upload your first InBody PDF below.
-          </p>
+          <p className="mb-4 text-base text-slate-500">{t.emptyReports}</p>
         </Card>
       ) : isAllMode ? (
         /* DEFAULT MODE: Individual Comparison Bar Chart for Every Attribute */
@@ -368,12 +366,13 @@ function Dashboard() {
           className="grid grid-cols-1 gap-6 lg:grid-cols-2"
         >
           {METRIC_DEFINITIONS.map((metric) => {
+            const metricText = t.metrics[metric.key];
             const latestValue = insights[insights.length - 1]?.[metric.key];
             const chartData = {
               labels: chartLabels,
               datasets: [
                 {
-                  label: `${metric.label} (${metric.unit})`,
+                  label: `${metricText.label} (${metric.unit})`,
                   data: insights.map((item) => item[metric.key]),
                   backgroundColor: metric.color,
                   hoverBackgroundColor: metric.hoverColor,
@@ -394,11 +393,11 @@ function Dashboard() {
                     <div className="flex items-center gap-2">
                       <BarChart3 className="h-4 w-4 text-slate-400" />
                       <h2 className="text-lg font-bold text-slate-900">
-                        {metric.label}
+                        {metricText.label}
                       </h2>
                     </div>
                     <p className="mt-0.5 text-sm text-slate-500">
-                      {metric.description}
+                      {metricText.desc}
                     </p>
                   </div>
 
@@ -406,7 +405,7 @@ function Dashboard() {
                     <span
                       className={`shrink-0 rounded-full px-3 py-1 text-sm font-bold ${metric.badgeBg} ${metric.badgeText}`}
                     >
-                      Latest: {latestValue} {metric.unit}
+                      {t.latest}: {latestValue} {metric.unit}
                     </span>
                   )}
                 </div>
@@ -426,7 +425,7 @@ function Dashboard() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <KpiCard
                 testId="kpi-latest-weight"
-                label="Weight"
+                label={t.metrics.weight.label}
                 value={selectedInsight.weight}
                 unit="kg"
                 trend={trends.weight?.trend}
@@ -434,7 +433,7 @@ function Dashboard() {
               />
               <KpiCard
                 testId="kpi-body-fat"
-                label="Body Fat Percentage"
+                label={t.metrics.fatPercentage.label}
                 value={selectedInsight.fatPercentage}
                 unit="%"
                 trend={trends.fat?.trend}
@@ -442,14 +441,14 @@ function Dashboard() {
               />
               <KpiCard
                 testId="kpi-bmi"
-                label="BMI"
+                label={t.metrics.bmi.label}
                 value={selectedInsight.bmi}
                 unit="kg/m²"
                 trend="neutral"
               />
               <KpiCard
                 testId="kpi-bmr"
-                label="BMR"
+                label={t.metrics.basalRate.label}
                 value={selectedInsight.basalRate}
                 unit="kcal"
                 trend="neutral"
@@ -460,35 +459,35 @@ function Dashboard() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <KpiCard
                 testId="kpi-fat-mass"
-                label="Body Fat Mass"
+                label={t.metrics.fatMass.label}
                 value={selectedInsight.fatMass}
                 unit="kg"
                 trend="neutral"
               />
               <KpiCard
                 testId="kpi-visceral-fat"
-                label="Visceral Fat Level"
+                label={t.metrics.visceralFat.label}
                 value={selectedInsight.visceralFat}
                 unit="lvl"
                 trend="neutral"
               />
               <KpiCard
                 testId="kpi-protein"
-                label="Protein"
+                label={t.metrics.protein.label}
                 value={selectedInsight.protein}
                 unit="kg"
                 trend="neutral"
               />
               <KpiCard
                 testId="kpi-water"
-                label="Total Body Water"
+                label={t.metrics.water.label}
                 value={selectedInsight.water}
                 unit="L"
                 trend="neutral"
               />
               <KpiCard
                 testId="kpi-waist-hips"
-                label="Waist-Hip Ratio"
+                label={t.metrics.waistAndHips.label}
                 value={selectedInsight.waistAndHips}
                 unit="ratio"
                 trend="neutral"
@@ -506,13 +505,14 @@ function Dashboard() {
           className="w-full max-w-md bg-emerald-600 py-3 text-base shadow-md hover:bg-emerald-700 active:bg-emerald-800"
         >
           <Upload className="mr-2 h-5 w-5" />
-          + Upload New InBody PDF
+          {t.uploadNewPdf}
         </Button>
       </div>
 
       <UploadPdfModal
         isOpen={isUploadModalOpen}
         onClose={() => setIsUploadModalOpen(false)}
+        onUploadSuccess={loadData}
       />
     </div>
   );
